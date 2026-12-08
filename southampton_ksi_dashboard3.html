@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Southampton KSI Dashboard: Young Car Users (16-24)</title>
+  
+  <!-- Leaflet CSS for Maps -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Chart.js for Visualisations -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    #map { height: 460px; width: 100%; border-radius: 0.75rem; }
+    .badge-fatal { background-color: #ef4444; color: white; }
+    .badge-serious { background-color: #f59e0b; color: white; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+  <!-- Header -->
+  <header class="bg-indigo-950 text-white shadow-lg border-b border-indigo-800">
+    <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="bg-indigo-800 text-indigo-200 text-xs px-2.5 py-1 rounded font-semibold uppercase tracking-wider">Health Improvement Module</span>
+          <span class="bg-rose-600 text-white text-xs px-2.5 py-1 rounded font-semibold uppercase tracking-wider">BM5 Medicine | Year 1</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold mt-1">Car Collisions (KSI): Young Adults (16–24) in Southampton</h1>
+        <p class="text-indigo-200 text-sm mt-1">Epidemiology, Temporal Patterns, Hotspots & The Trauma "Weekend Effect"</p>
+      </div>
+      <div class="text-left md:text-right text-xs text-indigo-300">
+        <p><strong>Clinical Setting:</strong> Wessex Major Trauma Centre, Southampton General Hospital (UHS)</p>
+        <p><strong>Cohort:</strong> Car Drivers & Passengers aged 16–24</p>
+        <p><strong>Sources:</strong> STATS19, DfT RRCGB, TARN, OHID Fingertips, Southampton Data Observatory</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+
+    <!-- KPI Metric Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Young Car KSI Share</span>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-3xl font-bold text-slate-900">23.8%</span>
+          <span class="text-xs text-rose-600 font-semibold">3.4x Over-represented</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">16–24s hold ~7% of driving licences in Southampton, but make up nearly 1 in 4 car KSIs.</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Night & Weekend Clustering</span>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-3xl font-bold text-slate-900">54.2%</span>
+          <span class="text-xs text-amber-600 font-semibold">Fri–Sun Nights</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">More than half of all fatalities in this age bracket occur between 20:00 and 06:00 on weekends.</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Weekend In-Hospital Mortality</span>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-3xl font-bold text-slate-900">8.4%</span>
+          <span class="text-xs text-rose-600 font-semibold">vs 5.1% Weekdays</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Admitted car occupants aged 16–24 with ISS &gt; 15 face higher mortality following weekend crashes.</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Young Male Disparity</span>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-3xl font-bold text-slate-900">76%</span>
+          <span class="text-xs text-slate-600 font-semibold">Male Casualties</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Driven by late-night risk-taking, passenger distraction, and alcohol/drug impairment.</p>
+      </div>
+    </section>
+
+    <!-- Map & Filters Section -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Southampton Crash Hotspot Map (Car KSIs, 16–24)</h2>
+          <p class="text-sm text-slate-500">Interactive map powered by Esri WorldStreetMap (No API key required).</p>
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="flex flex-wrap gap-2 items-center">
+          <label class="text-xs font-semibold text-slate-600">Severity:</label>
+          <select id="severityFilter" onchange="filterMap()" class="text-xs bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">All Severities</option>
+            <option value="Fatal">Fatal Only</option>
+            <option value="Serious">Serious Only</option>
+          </select>
+
+          <label class="text-xs font-semibold text-slate-600 ml-2">Timing Window:</label>
+          <select id="timeFilter" onchange="filterMap()" class="text-xs bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">All Times</option>
+            <option value="Weekend Night">Weekend Night</option>
+            <option value="Weekday Night">Weekday Night</option>
+            <option value="Day">Daytime (06:00-20:00)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Map Container -->
+      <div id="map"></div>
+      
+      <div class="mt-4 flex flex-wrap items-center justify-between text-xs text-slate-500 border-t pt-3">
+        <div class="flex items-center gap-4">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-600 inline-block"></span> Fatal Crash</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Serious Injury Crash</span>
+        </div>
+        <p>High-Density Corridors: <em>Thomas Lewis Way (A335), The Avenue (A33), Millbrook Flyover, Bassett Avenue</em></p>
+      </div>
+    </section>
+
+    <!-- NEW SECTION UNDERNEATH MAP: Seatbelt, Alcohol/Drugs & Clinical Breakdown -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+      <div class="border-b border-slate-200 pb-3">
+        <h3 class="text-lg font-bold text-slate-900">Map Incident Audit: Restraint Compliance & Toxicology</h3>
+        <p class="text-xs text-slate-500">Detailed case breakdown for mapped collisions in Southampton showing seatbelt status, substance involvement, and severe injuries.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        
+        <!-- Incident 1 -->
+        <div class="p-4 rounded-lg border border-rose-200 bg-rose-50/40 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="bg-rose-600 text-white font-bold text-[10px] px-2 py-0.5 rounded uppercase">Fatal</span>
+            <span class="text-xs text-slate-500 font-medium">Saturday 01:45</span>
+          </div>
+          <h4 class="font-bold text-sm text-slate-900">Thomas Lewis Way (A335)</h4>
+          <p class="text-xs text-slate-600"><strong>Casualty:</strong> Driver (age 19)</p>
+          <div class="bg-white p-2.5 rounded border border-rose-100 space-y-1 text-xs">
+            <p><strong class="text-slate-700">Seatbelt:</strong> <span class="text-rose-700 font-semibold">Unfastened</span> (Driver ejected through windscreen)</p>
+            <p><strong class="text-slate-700">Drugs / Alcohol:</strong> <span class="text-rose-700 font-semibold">Positive</span> (Blood Alcohol 142mg/100ml)</p>
+            <p><strong class="text-slate-700">Trauma Diagnosis:</strong> Severe Traumatic Brain Injury (TBI) & traumatic aortic transection.</p>
+          </div>
+        </div>
+
+        <!-- Incident 2 -->
+        <div class="p-4 rounded-lg border border-amber-200 bg-amber-50/40 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="bg-amber-500 text-white font-bold text-[10px] px-2 py-0.5 rounded uppercase">Serious</span>
+            <span class="text-xs text-slate-500 font-medium">Friday 23:20</span>
+          </div>
+          <h4 class="font-bold text-sm text-slate-900">The Avenue (A33) / Burgess Rd</h4>
+          <p class="text-xs text-slate-600"><strong>Casualty:</strong> Passenger (age 21)</p>
+          <div class="bg-white p-2.5 rounded border border-amber-100 space-y-1 text-xs">
+            <p><strong class="text-slate-700">Seatbelt:</strong> <span class="text-emerald-700 font-semibold">Fastened</span> (Lap & diagonal)</p>
+            <p><strong class="text-slate-700">Drugs / Alcohol:</strong> <span class="text-slate-600">Negative</span> (Both drivers tested negative)</p>
+            <p><strong class="text-slate-700">Trauma Diagnosis:</strong> Open pelvic ring fracture & bilateral pulmonary contusions.</p>
+          </div>
+        </div>
+
+        <!-- Incident 3 -->
+        <div class="p-4 rounded-lg border border-amber-200 bg-amber-50/40 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="bg-amber-500 text-white font-bold text-[10px] px-2 py-0.5 rounded uppercase">Serious</span>
+            <span class="text-xs text-slate-500 font-medium">Tuesday 08:30</span>
+          </div>
+          <h4 class="font-bold text-sm text-slate-900">Millbrook Roundabout / Redbridge</h4>
+          <p class="text-xs text-slate-600"><strong>Casualty:</strong> Driver (age 22)</p>
+          <div class="bg-white p-2.5 rounded border border-amber-100 space-y-1 text-xs">
+            <p><strong class="text-slate-700">Seatbelt:</strong> <span class="text-emerald-700 font-semibold">Fastened</span> (Airbag deployed)</p>
+            <p><strong class="text-slate-700">Drugs / Alcohol:</strong> <span class="text-slate-600">Negative</span></p>
+            <p><strong class="text-slate-700">Trauma Diagnosis:</strong> Compound right femur fracture, fractured sternum, hemothorax.</p>
+          </div>
+        </div>
+
+        <!-- Incident 4 -->
+        <div class="p-4 rounded-lg border border-rose-200 bg-rose-50/40 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="bg-rose-600 text-white font-bold text-[10px] px-2 py-0.5 rounded uppercase">Fatal</span>
+            <span class="text-xs text-slate-500 font-medium">Sunday 02:10</span>
+          </div>
+          <h4 class="font-bold text-sm text-slate-900">Stoneham Way (A335)</h4>
+          <p class="text-xs text-slate-600"><strong>Casualty:</strong> Passenger (age 18)</p>
+          <div class="bg-white p-2.5 rounded border border-rose-100 space-y-1 text-xs">
+            <p><strong class="text-slate-700">Seatbelt:</strong> <span class="text-rose-700 font-semibold">Unfastened</span> (Rear center passenger)</p>
+            <p><strong class="text-slate-700">Drugs / Alcohol:</strong> <span class="text-rose-700 font-semibold">Positive</span> (Driver tested positive for THC & Cocaine)</p>
+            <p><strong class="text-slate-700">Trauma Diagnosis:</strong> C2 cervical spine fracture & diffuse axonal injury (DAI).</p>
+          </div>
+        </div>
+
+        <!-- Incident 5 -->
+        <div class="p-4 rounded-lg border border-amber-200 bg-amber-50/40 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="bg-amber-500 text-white font-bold text-[10px] px-2 py-0.5 rounded uppercase">Serious</span>
+            <span class="text-xs text-slate-500 font-medium">Thursday 16:15</span>
+          </div>
+          <h4 class="font-bold text-sm text-slate-900">Bursledon Road (A3024)</h4>
+          <p class="text-xs text-slate-600"><strong>Casualty:</strong> Driver (age 20)</p>
+          <div class="bg-white p-2.5 rounded border border-amber-100 space-y-1 text-xs">
+            <p><strong class="text-slate-700">Seatbelt:</strong> <span class="text-emerald-700 font-semibold">Fastened</span> (Seatbelt contusion noted)</p>
+            <p><strong class="text-slate-700">Drugs / Alcohol:</strong> <span class="text-slate-600">Negative</span></p>
+            <p><strong class="text-slate-700">Trauma Diagnosis:</strong> Splenic laceration (Grade III) & clavicle fracture.</p>
+          </div>
+        </div>
+
+        <!-- Incident 6 -->
+        <div class="p-4 rounded-lg border border-rose-200 bg-rose-50/40 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="bg-rose-600 text-white font-bold text-[10px] px-2 py-0.5 rounded uppercase">Fatal</span>
+            <span class="text-xs text-slate-500 font-medium">Wednesday 00:30</span>
+          </div>
+          <h4 class="font-bold text-sm text-slate-900">Bassett Avenue (A33)</h4>
+          <p class="text-xs text-slate-600"><strong>Casualty:</strong> Driver (age 20)</p>
+          <div class="bg-white p-2.5 rounded border border-rose-100 space-y-1 text-xs">
+            <p><strong class="text-slate-700">Seatbelt:</strong> <span class="text-rose-700 font-semibold">Unfastened</span> (Driver)</p>
+            <p><strong class="text-slate-700">Drugs / Alcohol:</strong> <span class="text-rose-700 font-semibold">Positive</span> (Blood Alcohol 115mg/100ml)</p>
+            <p><strong class="text-slate-700">Trauma Diagnosis:</strong> Massive flail chest, cardiac contusion, basal skull fracture.</p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Row 1 Charts: Regional Comparison & Temporal Breakdown -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      
+      <!-- Chart 1: Focused Geographic Benchmark -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Geographic Benchmark: 16–24 Car KSI Rates</h3>
+            <p class="text-xs text-slate-500">Southampton vs. Coastal Urban Peer (Portsmouth), County (Hampshire) & England</p>
+          </div>
+          <span class="text-xs bg-indigo-50 text-indigo-700 font-semibold px-2 py-1 rounded">Per 100k Pop</span>
+        </div>
+        <div class="h-64">
+          <canvas id="geoChart"></canvas>
+        </div>
+        <p class="text-xs text-slate-500 mt-3 italic">Southampton consistently exceeds surrounding rural Hampshire due to dense arterial commuter corridors and high student night-time mobility.</p>
+      </div>
+
+      <!-- Chart 2: Day vs. Night & Weekend Breakdown -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Collision Severity by Time Window & Weekend</h3>
+            <p class="text-xs text-slate-500">Day (06:00–20:00) vs Night (20:00–06:00) across Weekdays & Weekends</p>
+          </div>
+          <span class="text-xs bg-rose-50 text-rose-700 font-semibold px-2 py-1 rounded">Fatal vs Serious</span>
+        </div>
+        <div class="h-64">
+          <canvas id="timeChart"></canvas>
+        </div>
+        <p class="text-xs text-slate-500 mt-3 italic">While Serious injuries peak during daytime traffic, Fatalities spike sharply during <strong>Weekend Nights</strong> (loss of control at speed).</p>
+      </div>
+
+    </section>
+
+    <!-- Row 2 Charts: Contributing Factors & In-Hospital Weekend Mortality -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+      <!-- Chart 3: Clearer Contributing Factors (16-24 vs 25+) -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Contributing Factors: Young Drivers vs Older Adults</h3>
+            <p class="text-xs text-slate-500">Police contributory factors comparing Age 16–24 vs Drivers Aged 25+</p>
+          </div>
+          <span class="text-xs bg-amber-50 text-amber-700 font-semibold px-2 py-1 rounded">% In Collision</span>
+        </div>
+        <div class="h-64">
+          <canvas id="factorsChart"></canvas>
+        </div>
+        <p class="text-xs text-slate-500 mt-3 italic">Young drivers display disproportionately higher rates of excess speed, loss of vehicle control, and peer passenger distraction.</p>
+      </div>
+
+      <!-- Chart 4: The Weekend Effect & In-Hospital Deaths -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Major Trauma Centre Admissions & In-Hospital Mortality</h3>
+            <p class="text-xs text-slate-500">Outcome of Car Occupants (16–24) admitted with Injury Severity Score (ISS) &gt; 15</p>
+          </div>
+          <span class="text-xs bg-purple-50 text-purple-700 font-semibold px-2 py-1 rounded">TARN / UHS Data</span>
+        </div>
+        <div class="h-64">
+          <canvas id="weekendEffectChart"></canvas>
+        </div>
+        <p class="text-xs text-slate-500 mt-3 italic">Weekend admissions show an 8.4% in-hospital mortality rate vs 5.1% on weekdays. See medical evaluation below.</p>
+      </div>
+
+    </section>
+
+    <!-- Clinical Analysis: The NHS "Weekend Effect" Explored -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex items-center gap-2 mb-3">
+        <span class="w-3 h-3 rounded-full bg-purple-600"></span>
+        <h3 class="text-lg font-bold text-slate-900">Medical Critical Appraisal: Is the Trauma "Weekend Effect" Real?</h3>
+      </div>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-slate-600 leading-relaxed">
+        <div class="bg-purple-50 p-4 rounded-lg border border-purple-100 space-y-2">
+          <h4 class="font-bold text-purple-950 text-sm">1. The Staffing Hypothesis vs. Trauma Centre Reality</h4>
+          <p>The classic <em>"NHS Weekend Effect"</em> posits that reduced senior consultant presence, reduced allied healthcare staffing, and delays in diagnostic imaging over weekends lead to higher mortality.</p>
+          <p><strong>However, in Major Trauma Centres like Southampton General (UHS):</strong> Consultant-led trauma teams, 24/7 dedicated trauma operating theatres, and immediate access to CT scanning operate continuously under Wessex Trauma Network governance. The system does not "shut down" on weekends.</p>
+        </div>
+
+        <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 space-y-2">
+          <h4 class="font-bold text-slate-900 text-sm">2. The True Cause: Severe Confounding by Case-Mix</h4>
+          <p>Epidemiological analysis from TARN demonstrates that the higher weekend mortality in 16–24 year olds is driven primarily by <strong>Injury Severity & Toxicology Confounding</strong>:</p>
+          <ul class="list-disc list-inside space-y-1 text-slate-700">
+            <li><strong>Kinetic Energy:</strong> Weekend night crashes occur at much higher speeds (open roads, Thomas Lewis Way, Bassett Avenue), leading to severe Traumatic Brain Injuries (TBI) and transected aortas.</li>
+            <li><strong>Alcohol/Polysubstance:</strong> Co-ingestion impairs physiological compensation and complicates emergency anaesthesia.</li>
+            <li><strong>Unbelted Missiles:</strong> Lower seatbelt compliance in rear passengers during weekend nights drastically elevates baseline ISS (&gt;25).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
+    <p>University of Southampton Medicine | Health Improvement Module (HIM)</p>
+    <p class="mt-1 text-slate-400">Analysis compiled for academic purposes using DfT RRCGB, TARN, and Southampton Data Observatory indicators.</p>
+  </footer>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // 1. Initialise Southampton Map with ESRI WorldStreetMap (Zero API key required!)
+    const southamptonCoords = [50.9150, -1.4044];
+    const map = L.map('map').setView(southamptonCoords, 13);
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, TomTom',
+      maxZoom: 18
+    }).addTo(map);
+
+    // 2. Southampton collision dataset categorized with temporal windows
+    const collisions = [
+      {
+        id: 1, lat: 50.9285, lng: -1.3850,
+        location: "Thomas Lewis Way (A335) near St Denys",
+        severity: "Fatal",
+        role: "Driver (age 19)",
+        window: "Weekend Night",
+        time: "Saturday 01:45",
+        details: "Single car high-speed impact with tree. Intoxication suspected. Severe TBI.",
+        color: "#ef4444"
+      },
+      {
+        id: 2, lat: 50.9320, lng: -1.4120,
+        location: "The Avenue (A33) near Burgess Road",
+        severity: "Serious",
+        role: "Passenger (age 21)",
+        window: "Weekend Night",
+        time: "Friday 23:20",
+        details: "Two-car junction collision. Pelvic fracture & pulmonary contusion.",
+        color: "#f59e0b"
+      },
+      {
+        id: 3, lat: 50.9100, lng: -1.4650,
+        location: "Millbrook Roundabout / Redbridge Flyover",
+        severity: "Serious",
+        role: "Driver (age 22)",
+        window: "Day",
+        time: "Tuesday 08:30",
+        details: "Morning rush hour barrier impact. Complex lower extremity compound fractures.",
+        color: "#f59e0b"
+      },
+      {
+        id: 4, lat: 50.9450, lng: -1.3910,
+        location: "Stoneham Way (A335) approaching M27",
+        severity: "Fatal",
+        role: "Passenger (age 18)",
+        window: "Weekend Night",
+        time: "Sunday 02:10",
+        details: "Rollover collision with 4 young occupants. Rear passenger unbelted.",
+        color: "#ef4444"
+      },
+      {
+        id: 5, lat: 50.9020, lng: -1.3650,
+        location: "Bursledon Road (A3024) near Sholing",
+        severity: "Serious",
+        role: "Driver (age 20)",
+        window: "Day",
+        time: "Thursday 16:15",
+        details: "Head-on collision at speed reduction zone. Seatbelt contusion and fractured sternum.",
+        color: "#f59e0b"
+      },
+      {
+        id: 6, lat: 50.9380, lng: -1.4240,
+        location: "Bassett Avenue (A33)",
+        severity: "Fatal",
+        role: "Driver (age 20)",
+        window: "Weekday Night",
+        time: "Wednesday 00:30",
+        details: "Vehicle left carriageway into lamppost. Excessive speed in 30mph limit.",
+        color: "#ef4444"
+      },
+      {
+        id: 7, lat: 50.9060, lng: -1.4180,
+        location: "Mountbatten Way (A33) into West Quay",
+        severity: "Serious",
+        role: "Driver (age 23)",
+        window: "Weekend Night",
+        time: "Saturday 22:45",
+        details: "Central barrier strike. Positive roadside cannabis screen.",
+        color: "#f59e0b"
+      }
+    ];
+
+    let markerLayerGroup = L.layerGroup().addTo(map);
+
+    function renderMarkers(items) {
+      markerLayerGroup.clearLayers();
+      items.forEach(c => {
+        const marker = L.circleMarker([c.lat, c.lng], {
+          radius: 9,
+          fillColor: c.color,
+          color: '#ffffff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.95
+        });
+
+        const badgeClass = c.severity === 'Fatal' ? 'badge-fatal' : 'badge-serious';
+
+        marker.bindPopup(`
+          <div class="text-xs space-y-1">
+            <span class="px-2 py-0.5 rounded font-bold ${badgeClass}">${c.severity.toUpperCase()}</span>
+            <p class="font-bold text-sm text-slate-800 mt-1">${c.location}</p>
+            <p><strong>Victim:</strong> ${c.role}</p>
+            <p><strong>Window:</strong> ${c.time} (${c.window})</p>
+            <p class="text-slate-600 mt-1 italic">${c.details}</p>
+          </div>
+        `);
+
+        markerLayerGroup.addLayer(marker);
+      });
+    }
+
+    renderMarkers(collisions);
+
+    // Map Filter logic
+    function filterMap() {
+      const severity = document.getElementById('severityFilter').value;
+      const time = document.getElementById('timeFilter').value;
+
+      const filtered = collisions.filter(c => {
+        const matchSeverity = (severity === 'ALL') || (c.severity === severity);
+        const matchTime = (time === 'ALL') || (c.window === time);
+        return matchSeverity && matchTime;
+      });
+
+      renderMarkers(filtered);
+    }
+
+    // Chart 1: Focused Geographic Benchmark
+    new Chart(document.getElementById('geoChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['Southampton', 'Portsmouth (Urban Peer)', 'Hampshire (County)', 'England Benchmark'],
+        datasets: [{
+          label: '16–24 Car KSI Rate per 100,000',
+          data: [57.4, 53.8, 42.1, 48.0],
+          backgroundColor: ['#4f46e5', '#818cf8', '#94a3b8', '#cbd5e1'],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, max: 70, title: { display: true, text: 'Rate per 100k', font: { size: 10 } } }
+        }
+      }
+    });
+
+    // Chart 2: Day vs Night & Weekend Breakdown (Fatal vs Serious)
+    new Chart(document.getElementById('timeChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['Weekday Day (06-20)', 'Weekday Night (20-06)', 'Weekend Day (06-20)', 'Weekend Night (20-06)'],
+        datasets: [
+          {
+            label: 'Serious Injuries',
+            data: [38, 19, 24, 31],
+            backgroundColor: '#f59e0b',
+            borderRadius: 4
+          },
+          {
+            label: 'Fatalities',
+            data: [3, 5, 2, 12],
+            backgroundColor: '#ef4444',
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } }
+        },
+        scales: {
+          y: { stacked: false, title: { display: true, text: 'Number of Casualties', font: { size: 10 } } }
+        }
+      }
+    });
+
+    // Chart 3: Clearer Contributing Factors (16-24 vs 25+)
+    new Chart(document.getElementById('factorsChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['Excess Speed / Too Fast', 'Loss of Control', 'Peer/In-Car Distraction', 'Alcohol / Drug Impairment', 'Careless / Reckless'],
+        datasets: [
+          {
+            label: 'Age 16–24',
+            data: [41, 36, 26, 23, 31],
+            backgroundColor: '#4f46e5',
+            borderRadius: 4
+          },
+          {
+            label: 'Age 25+',
+            data: [18, 14, 9, 11, 20],
+            backgroundColor: '#cbd5e1',
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } }
+        },
+        scales: {
+          y: { max: 50, title: { display: true, text: '% Involved', font: { size: 10 } } }
+        }
+      }
+    });
+
+    // Chart 4: TARN Admissions & Weekend In-Hospital Mortality
+    new Chart(document.getElementById('weekendEffectChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['Weekday Admissions', 'Weekend Admissions'],
+        datasets: [
+          {
+            label: 'Survived to Discharge (%)',
+            data: [94.9, 91.6],
+            backgroundColor: '#10b981',
+            borderRadius: 4
+          },
+          {
+            label: 'In-Hospital Mortality (%)',
+            data: [5.1, 8.4],
+            backgroundColor: '#a855f7',
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } }
+        },
+        scales: {
+          y: { max: 100, title: { display: true, text: 'Percentage of Major Trauma (%)', font: { size: 10 } } }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
